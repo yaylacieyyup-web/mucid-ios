@@ -104,7 +104,15 @@ if (Capacitor.isNativePlatform()) {
     show,
     shareImage,
     prep: () => { load(); },
-    privacy: async () => { await init(); await AdMob.showPrivacyOptionsForm(); },
+    privacy: async () => {
+      await init();
+      // gizlilik formu yalnızca gereken bölgelerde (AB vb.) vardır; yoksa oyun bilgi gösterir
+      try {
+        const ci = await AdMob.requestConsentInfo();
+        if (ci && ci.privacyOptionsRequirementStatus === 'REQUIRED') { await AdMob.showPrivacyOptionsForm(); audioReset(); return 'form'; }
+      } catch (e) {}
+      return 'none';
+    },
   };
   // izin pencereleri oyuncu menüye geçince (prep) ya da ilk reklamda çıkar
 }
