@@ -14,6 +14,7 @@ s = open(os.path.join(SRC, 'index.html'), encoding='utf-8').read()
 assert 'const ALL_OPEN = false;' in s, 'bölüm kilidi açık kalmış (ALL_OPEN)'
 
 shutil.copy(os.path.join(R, 'res', 'sessiz.mp3'), os.path.join(W, 'sessiz.mp3'))
+shutil.copy(os.path.join(SRC, 'muzik.mp3'), os.path.join(W, 'muzik.mp3'))
 
 # yazı tipleri
 m = re.search(r'<link rel="stylesheet" href="(https://fonts\.googleapis\.com/css2\?[^"]+)">', s); assert m, 'font'
