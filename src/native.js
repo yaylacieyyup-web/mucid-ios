@@ -23,8 +23,9 @@ function init() {
     } catch (e) {}
     await AdMob.initialize({ initializeForTesting: TEST });
   })().catch(() => {}).finally(() => {
-    // izin pencereleri iOS'ta oyun sesini askıya alabilir: kapanınca sesi uyandır
-    window.dispatchEvent(new Event('nativewake'));
+    // izin pencereleri ve reklam altyapısı iOS'un ses ayarını değiştirebilir:
+    // ses ayarını yeniden iste ve oyunun sesini temiz baştan kur
+    audioReset();
     setTimeout(() => window.dispatchEvent(new Event('nativewake')), 800);
   });
   return initP;
@@ -61,6 +62,7 @@ async function show(kind) {
     rewarded = !/CANCELLED/.test(String(code));
   } finally {
     hs.forEach(h => h && h.remove && h.remove());
+    audioReset();
     setTimeout(load, 1500);
   }
   return rewarded;
@@ -77,6 +79,11 @@ async function shareImage(dataUrl, name, text) {
     if (/cancel/i.test(String((e && (e.message || e.code)) || ''))) return 'cancel';
     throw e;
   }
+}
+
+function audioReset() {
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+  setTimeout(() => window.dispatchEvent(new Event('nativeaudioreset')), 250);
 }
 
 // iPhone'un sessiz düğmesi açıkken de oyun sesi ve müzik çalsın:
