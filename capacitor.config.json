@@ -1,0 +1,12 @@
+{
+  "appId": "com.yaylacigames.mucid",
+  "appName": "Mucid",
+  "webDir": "www",
+  "backgroundColor": "#1a120d",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false,
+    "preferredContentMode": "mobile"
+  }
+}

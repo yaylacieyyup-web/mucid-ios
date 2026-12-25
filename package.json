@@ -1,0 +1,19 @@
+{
+  "name": "mucid-ios",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "www": "python3 scripts/build_www.py"
+  },
+  "dependencies": {
+    "@capacitor-community/admob": "8.5.1",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/ios": "8.7.1",
+    "@capacitor/share": "8.0.4",
+    "@capacitor/filesystem": "8.1.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "esbuild": "0.25.0"
+  }
+}
