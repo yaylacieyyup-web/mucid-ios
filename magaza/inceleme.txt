@@ -1,6 +1,6 @@
 1. SCREEN RECORDING
 Video: {VIDEO}
-Recorded on a physical iPhone running the latest iOS. It starts with launching the app and shows the intro, the main menu, solving a level, the win card, a trick level, the museum with achievements, the patent certificate share sheet and the optional rewarded ad for an extra life.
+Recorded on a physical iPhone running the latest iOS. It starts with launching the app and shows the intro, the ad consent and tracking prompts, the main menu, solving the first level, the win card, the patent certificate share sheet, the museum with achievements, using hints until the lives run out, the optional rewarded ad for an extra life and the privacy settings button.
 
 2. PURPOSE AND AUDIENCE
 Mucid is a casual puzzle game for a general audience (rated 4+). The player re-invents historical inventions (fire, the wheel, the printing press, the light bulb, the rocket and more) by dragging, stacking, rubbing and shaking items in a cartoon scene. A humorous patent officer character comments on every move. There are 43 levels across 8 eras, each with two solutions, plus hidden accidents, achievements and a daily order. It offers quick, light-hearted entertainment with no purchases.
