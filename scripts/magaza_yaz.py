@@ -192,7 +192,12 @@ def surum(g):
         if loc in have:
             api('PATCH', f'/v1/appInfoLocalizations/{have[loc]}', {'data': {'type': 'appInfoLocalizations', 'id': have[loc], 'attributes': at}})
         else:
-            api('POST', '/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(at, locale=loc, name=M[f]['name']), 'relationships': {'appInfo': rel('appInfos', iid)}}})
+            adlar = M[f]['name'] if isinstance(M[f]['name'], list) else [M[f]['name']]
+            for ad in adlar:  # ad başka hesapta kullanılıyorsa sıradakini dene
+                if api('POST', '/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(at, locale=loc, name=ad), 'relationships': {'appInfo': rel('appInfos', iid)}}}, soft=True) is not None:
+                    print('OK ad', loc, ad); break
+            else:
+                print('!! hicbir ad olmadi', loc); sys.exit(1)
         print('OK bilgi', loc)
     # sürüm metinleri
     have = {l['attributes']['locale']: l['id'] for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']}
