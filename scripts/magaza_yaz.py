@@ -181,7 +181,7 @@ def surum(g):
         vid = ver[0]['id']; print('OK surum var', V, ver[0]['attributes']['appStoreState'])
     else:
         vid = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': V}, 'relationships': {'app': rel('apps', aid)}}})['data']['id']; print('OK surum acildi', V)
-    M = {k: json.load(open(os.path.join(ROOT, 'magaza', f + '.json'))) for _, f, _ in LOCS}
+    M = {f: json.load(open(os.path.join(ROOT, 'magaza', f + '.json'))) for _, f, _ in LOCS}
     M['tr'].setdefault('name', 'Mucid')
     api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid, 'attributes': {'copyright': M['tr']['copyright']}}})
     # uygulama bilgisi (ad, alt başlık, gizlilik) her dilde
