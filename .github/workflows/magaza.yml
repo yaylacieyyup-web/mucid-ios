@@ -8,6 +8,9 @@ on:
       video:
         description: 'video linki'
         default: ''
+      surum:
+        description: 'surum (surum / gonder icin)'
+        default: '1.1'
 jobs:
   magaza:
     runs-on: ubuntu-latest
@@ -18,6 +21,7 @@ jobs:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           VIDEO: ${{ inputs.video }}
+          SURUM: ${{ inputs.surum }}
         run: |
           pip install -q pyjwt cryptography requests
           printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/k.p8"

@@ -1,4 +1,4 @@
-import glob, hashlib, json, os, requests
+import glob, hashlib, json, os, sys, requests
 
 
 def run(g):
@@ -144,4 +144,101 @@ def yeniden(g):
     print('OK yeniden gonderildi' if r is not None else '?? gonderilemedi')
     for x in api('GET', f'/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&limit=3')['data']:
         print('SON', x['attributes'].get('state'))
+    print('BITTI')
+
+
+LOCS = [('tr', 'tr', 'magaza/ekran-*.png'), ('en-US', 'en', 'magaza/en/ekran-*.png')]
+
+
+def ekranlar(api, ROOT, lid, desen, sil=True):
+    rel = lambda t, i: {'data': {'type': t, 'id': i}}
+    sets = api('GET', f'/v1/appStoreVersionLocalizations/{lid}/appScreenshotSets')['data']
+    st = [s for s in sets if s['attributes']['screenshotDisplayType'] == 'APP_IPHONE_67']
+    sid = st[0]['id'] if st else api('POST', '/v1/appScreenshotSets', {'data': {'type': 'appScreenshotSets', 'attributes': {'screenshotDisplayType': 'APP_IPHONE_67'}, 'relationships': {'appStoreVersionLocalization': rel('appStoreVersionLocalizations', lid)}}})['data']['id']
+    eski = api('GET', f'/v1/appScreenshotSets/{sid}/appScreenshots')['data']
+    if eski and not sil:
+        print('OK ekranlar zaten var', len(eski)); return
+    for old in eski:
+        api('DELETE', f'/v1/appScreenshots/{old["id"]}')
+    for f in sorted(glob.glob(os.path.join(ROOT, desen))):
+        b = open(f, 'rb').read()
+        r = api('POST', '/v1/appScreenshots', {'data': {'type': 'appScreenshots', 'attributes': {'fileName': os.path.basename(f), 'fileSize': len(b)}, 'relationships': {'appScreenshotSet': rel('appScreenshotSets', sid)}}})['data']
+        for op in r['attributes']['uploadOperations']:
+            h = {x['name']: x['value'] for x in op['requestHeaders']}
+            requests.request(op['method'], op['url'], headers=h, data=b[op['offset']:op['offset'] + op['length']]).raise_for_status()
+        api('PATCH', f'/v1/appScreenshots/{r["id"]}', {'data': {'type': 'appScreenshots', 'id': r['id'], 'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(b).hexdigest()}}})
+        print('OK ekran', desen.split('/')[1], os.path.basename(f))
+
+
+def surum(g):
+    """Yeni sürümü hazırlar: sürüm kaydı, iki dilde metin ve 'yenilikler', İngilizce ekranlar, inceleme notu, build. Göndermez."""
+    api = g['api']; ROOT = g['ROOT']; aid = g['app']()['id']
+    V = os.environ.get('SURUM', '').strip() or '1.1'
+    rel = lambda t, i: {'data': {'type': t, 'id': i}}
+    vs = api('GET', f'/v1/apps/{aid}/appStoreVersions')['data']
+    ver = [v for v in vs if v['attributes']['versionString'] == V]
+    if ver:
+        vid = ver[0]['id']; print('OK surum var', V, ver[0]['attributes']['appStoreState'])
+    else:
+        vid = api('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': V}, 'relationships': {'app': rel('apps', aid)}}})['data']['id']; print('OK surum acildi', V)
+    M = {k: json.load(open(os.path.join(ROOT, 'magaza', f + '.json'))) for _, f, _ in LOCS}
+    M['tr'].setdefault('name', 'Mucid')
+    api('PATCH', f'/v1/appStoreVersions/{vid}', {'data': {'type': 'appStoreVersions', 'id': vid, 'attributes': {'copyright': M['tr']['copyright']}}})
+    # uygulama bilgisi (ad, alt başlık, gizlilik) her dilde
+    info = [i for i in api('GET', f'/v1/apps/{aid}/appInfos')['data'] if i['attributes']['state'] != 'READY_FOR_DISTRIBUTION'][0]; iid = info['id']
+    have = {l['attributes']['locale']: l['id'] for l in api('GET', f'/v1/appInfos/{iid}/appInfoLocalizations')['data']}
+    for loc, f, _ in LOCS:
+        at = {'subtitle': M[f]['subtitle'], 'privacyPolicyUrl': M[f]['privacyPolicyUrl']}
+        if loc in have:
+            api('PATCH', f'/v1/appInfoLocalizations/{have[loc]}', {'data': {'type': 'appInfoLocalizations', 'id': have[loc], 'attributes': at}})
+        else:
+            api('POST', '/v1/appInfoLocalizations', {'data': {'type': 'appInfoLocalizations', 'attributes': dict(at, locale=loc, name=M[f]['name']), 'relationships': {'appInfo': rel('appInfos', iid)}}})
+        print('OK bilgi', loc)
+    # sürüm metinleri
+    have = {l['attributes']['locale']: l['id'] for l in api('GET', f'/v1/appStoreVersions/{vid}/appStoreVersionLocalizations')['data']}
+    for loc, f, desen in LOCS:
+        at = {k: M[f][k] for k in ('description', 'keywords', 'promotionalText', 'supportUrl', 'marketingUrl', 'whatsNew')}
+        if loc in have:
+            lid = have[loc]; api('PATCH', f'/v1/appStoreVersionLocalizations/{lid}', {'data': {'type': 'appStoreVersionLocalizations', 'id': lid, 'attributes': at}})
+        else:
+            lid = api('POST', '/v1/appStoreVersionLocalizations', {'data': {'type': 'appStoreVersionLocalizations', 'attributes': dict(at, locale=loc), 'relationships': {'appStoreVersion': rel('appStoreVersions', vid)}}})['data']['id']
+        print('OK metinler', loc)
+        ekranlar(api, ROOT, lid, desen, sil=(loc != 'tr'))
+    # inceleme notu
+    t = open(os.path.join(ROOT, 'magaza', 'inceleme.txt')).read().replace('{VIDEO}', os.environ.get('VIDEO', '').strip() or 'https://youtube.com/shorts/7R9FnMBBOtQ').strip()
+    rd = api('GET', f'/v1/appStoreVersions/{vid}/appStoreReviewDetail', soft=True)
+    if rd and rd.get('data'):
+        api('PATCH', f'/v1/appStoreReviewDetails/{rd["data"]["id"]}', {'data': {'type': 'appStoreReviewDetails', 'id': rd['data']['id'], 'attributes': {'notes': t[:4000], 'demoAccountRequired': False}}})
+        a = rd['data']['attributes']; print('OK inceleme notu · iletisim', 'var' if a.get('contactEmail') and a.get('contactPhone') else 'EKSIK')
+    else:
+        old = [v for v in vs if v['attributes']['versionString'] != V]
+        c = {}
+        if old:
+            o = api('GET', f'/v1/appStoreVersions/{old[0]["id"]}/appStoreReviewDetail', soft=True)
+            if o and o.get('data'):
+                c = {k: o['data']['attributes'].get(k) for k in ('contactFirstName', 'contactLastName', 'contactPhone', 'contactEmail')}
+        api('POST', '/v1/appStoreReviewDetails', {'data': {'type': 'appStoreReviewDetails', 'attributes': dict({k: x for k, x in c.items() if x}, notes=t[:4000], demoAccountRequired=False), 'relationships': {'appStoreVersion': rel('appStoreVersions', vid)}}})
+        print('OK inceleme notu · iletisim', 'kopyalandi' if c.get('contactEmail') else 'EKSIK')
+    # build
+    bs = api('GET', f'/v1/builds?filter[app]={aid}&filter[preReleaseVersion.version]={V}&filter[processingState]=VALID&sort=-uploadedDate&limit=1')['data']
+    if bs:
+        api('PATCH', f'/v1/appStoreVersions/{vid}/relationships/build', {'data': {'type': 'builds', 'id': bs[0]['id']}}); print('OK build', bs[0]['attributes']['version'])
+    else:
+        print('?? bu surum icin hazir build yok')
+    print('BITTI')
+
+
+def gonder(g):
+    """Hazırlanan sürümü incelemeye gönderir."""
+    api = g['api']; aid = g['app']()['id']
+    V = os.environ.get('SURUM', '').strip() or '1.1'
+    rel = lambda t, i: {'data': {'type': t, 'id': i}}
+    vid = [v for v in api('GET', f'/v1/apps/{aid}/appStoreVersions')['data'] if v['attributes']['versionString'] == V][0]['id']
+    if not api('GET', f'/v1/appStoreVersions/{vid}/build', soft=True).get('data'):
+        print('!! build bagli degil'); sys.exit(1)
+    subs = [s for s in api('GET', f'/v1/reviewSubmissions?filter[app]={aid}&filter[platform]=IOS&limit=10')['data'] if s['attributes'].get('state') == 'READY_FOR_REVIEW']
+    sid = subs[0]['id'] if subs else api('POST', '/v1/reviewSubmissions', {'data': {'type': 'reviewSubmissions', 'attributes': {'platform': 'IOS'}, 'relationships': {'app': rel('apps', aid)}}})['data']['id']
+    api('POST', '/v1/reviewSubmissionItems', {'data': {'type': 'reviewSubmissionItems', 'relationships': {'reviewSubmission': rel('reviewSubmissions', sid), 'appStoreVersion': rel('appStoreVersions', vid)}}}, soft=True)
+    r = api('PATCH', f'/v1/reviewSubmissions/{sid}', {'data': {'type': 'reviewSubmissions', 'id': sid, 'attributes': {'submitted': True}}}, soft=True)
+    print('OK incelemeye gonderildi' if r is not None else '?? gonderilemedi')
     print('BITTI')

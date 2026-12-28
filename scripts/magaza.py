@@ -46,5 +46,9 @@ elif cmd=='notlar':
     import magaza_yaz;magaza_yaz.notlar(globals())
 elif cmd=='cin':
     import magaza_yaz;magaza_yaz.cin(globals())
+elif cmd=='surum':
+    import magaza_yaz;magaza_yaz.surum(globals())
+elif cmd=='gonder':
+    import magaza_yaz;magaza_yaz.gonder(globals())
 elif cmd=='duzelt':
     import magaza_yaz;magaza_yaz.duzelt(globals())
